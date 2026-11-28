@@ -9,21 +9,20 @@ Guiding value: **real data and real science, with approximation only where
 necessary.** See [`STAR_SIM_SPEC.md`](./STAR_SIM_SPEC.md) for the full design;
 [`CLAUDE.md`](./CLAUDE.md) for the short operational notes.
 
-> **Status: Phase 2 — physically-driven 3D star (shader beauty).**
+> **Status: feature-complete for the current scope (Phases 1–5).**
 > The data layer is the live `MISTProvider`: real MESA/MIST v2.5 tracks over a 2D
-> **(mass × [Fe/H])** grid (currently [Fe/H] −0.5…+0.5), interpolated **at fixed
-> evolutionary point** (EEP, not age — spec §6). Drag mass or [Fe/H], or scrub
-> age, and the star evolves: ZAMS Sun → subgiant → ~154 R☉ red giant. On top of
-> that, the 3D star is now a fragment shader where every visual is a real number
-> from the state (spec §7): true blackbody **color** (Planck → CIE → sRGB),
-> **granulation** whose cell size comes from the pressure scale height (fine for a
-> dwarf, a handful of huge cells for a giant), **limb darkening**, a gently
-> rotating surface, and an additive **corona** that scales with the activity proxy
-> (near-glowless for hot stars — evocative, not predictive). The composition panel
-> shows core & surface H/He/metals vs EEP; the HR diagram draws the full track
-> with a marker at the current age. `StubProvider` remains a data-free fallback;
-> the MIST grids are fetched at build time (see *Run it*). Next: Phase 3 — the
-> Lane-Emden interior-structure panel (spec §8) — see `CLAUDE.md`.
+> **(mass × [Fe/H])** grid, interpolated **at fixed evolutionary point** (EEP, not
+> age — spec §6). Drag mass or [Fe/H], or scrub age, and the star evolves. The 3D
+> star is a fragment shader where every visual is a real number from the state
+> (spec §7): blackbody color, granulation, limb darkening and a corona (the
+> corona is evocative, not predictive). Around it sit the HR diagram, a
+> composition panel, real MESA interior profiles, synthetic spectra and SED,
+> endgames (white dwarf, Wolf-Rayet, supernova and remnant), binary and
+> co-evolution views, cluster isochrones, an observer's CMD, asteroseismology and
+> a habitable-zone band. Most extra panels need an optional dataset (see
+> *Optional: additional datasets*) and show an honest "no data" note without it.
+> `StubProvider` remains a data-free fallback. Detail: `CLAUDE.md` and
+> `docs/plans/ROADMAP.md`.
 
 ## Architecture in one sentence
 
@@ -45,7 +44,15 @@ fetch it once per (mass, [Fe/H]) and move their marker as age scrubs.
 
 ## Run it
 
-Requires Python 3.11+ and a browser.
+Requires **Python 3.11+** ([python.org/downloads](https://www.python.org/downloads/);
+on Windows tick "Add Python to PATH" in the installer), a browser, and internet on
+the first run.
+
+### Get the code
+
+Either `git clone https://github.com/BoykoNeov/star-sim` and `cd star-sim`, or on
+the GitHub page use **Code → Download ZIP** and unzip it. All commands below run
+from that folder.
 
 ### One click (easiest)
 
@@ -54,7 +61,9 @@ Requires Python 3.11+ and a browser.
 
 That's it. The first run creates the Python environment, installs the
 dependencies, and downloads the MIST stellar grids (~180 MB) — so it takes a
-couple of minutes and needs internet. Every run after that starts in a second or
+couple of minutes and needs internet. If MIST's site has moved and that download
+fails, the launcher automatically falls back to the pre-baked copy hosted on this
+repo's GitHub Releases (~450 MB). Every run after that starts in a second or
 two. Your browser opens to the app automatically; **close the launcher window
 (or press Ctrl+C) to stop the server.** Double-clicking again while it's already
 running just reopens the browser tab.
@@ -80,7 +89,7 @@ star along its evolutionary track.
 The `fetch_mist` step *discovers* the current MIST download location rather than
 hard-coding it (spec §6 — the host and version have already drifted). Without
 the grids, `/state` answers `503` pointing back at that command and `/health`
-still reports liveness; swap `PROVIDER` to `StubProvider()` in `api.py` for a
+still reports liveness; swap `PROVIDER` to `StubProvider()` in `backend/star_sim/api/__init__.py` for a
 fully data-free run. Prefer a faster download over discovery? Run
 `python -m star_sim.fetch_mist_baked` instead — see below.
 
@@ -161,16 +170,20 @@ backend/
     state.py           # StellarState dataclass (the §3 spine)
     provider.py        # StellarStateProvider Protocol + ProviderDataMissing (the boundary)
     providers/
-      mist.py          # live provider: real MIST v2.5 tracks, EEP-fixed 2D (mass × [Fe/H]) interp; state_at + track
+      mist/            # live provider (package): real MIST v2.5 tracks, EEP-fixed 2D (mass × [Fe/H]) interp
+      mesa.py          # second provider (offline MESA output), used to validate MIST
       stub.py          # data-free fallback: physically-flavored, no external data
       _vendor/         # MIST's own read_mist_models.py parser (vendored, §6)
-    fetch_mist.py      # build-time grid fetch (discovers the download URL, §6)
-    api.py             # FastAPI (/state, /track, /ranges, /mass_range, /age_range); PROVIDER is the single swap point
-  tests/               # §10 sanity checks (MIST tests skip when grids absent)
+    api/               # FastAPI routers (spine, interiors, spectra, binaries, ensembles, observer); PROVIDER in __init__.py is the single swap point
+    fetch_*.py         # build-time dataset fetchers (see "Optional: additional datasets")
+    structure.py spectra.py supernova.py binary.py isochrone.py ...  # sibling modules that bypass the provider (see CLAUDE.md)
+  tests/               # §10 sanity checks (data-gated tests skip when grids absent)
 frontend/
   index.html
-  src/{main,star,hr,comp,color,canvas}.js  # star.js = §7 shader (color×granulation×limb×rotation + corona); color.js = Planck→CIE→sRGB; HR diagram, composition panel, HiDPI canvas helper
+  src/*.js             # no bundler: main.js owns state; star.js = §7 shader; hr/comp/structure/spectrum/sed/cmd/... = panels; color.js = Planck→CIE→sRGB
+  tests/               # DOM-free helper tests, run with `node --test`
 data/                  # downloaded grids (gitignored; fetched at build time)
+docs/                  # plans, roadmap, per-topic notes
 ```
 
 ## License

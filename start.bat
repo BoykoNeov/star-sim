@@ -38,7 +38,10 @@ set "HAVE_DATA="
 for /d %%G in ("..\data\feh_*") do set "HAVE_DATA=1"
 if not defined HAVE_DATA (
   echo [setup] Downloading MIST stellar grids ^(~180 MB, first run only^)...
-  "%PY%" -m star_sim.fetch_mist || echo [warn] Grid download failed -- the app still starts, but shows a data error until you run it again.
+  "%PY%" -m star_sim.fetch_mist || (
+    echo [setup] That download failed ^(MIST's site may have moved^). Trying the pre-baked mirror ^(~450 MB^)...
+    "%PY%" -m star_sim.fetch_mist_baked || echo [warn] Grid download failed -- the app still starts, but shows a data error until you run it again.
+  )
 )
 
 REM --- Open the browser once the server actually answers. -----------------------

@@ -37,8 +37,11 @@ fi
 # First run: fetch the MIST grids if none are present (~180 MB).
 if ! ls -d ../data/feh_* >/dev/null 2>&1; then
   echo "[setup] Downloading MIST stellar grids (~180 MB, first run only)..."
-  "$PY" -m star_sim.fetch_mist ||
-    echo "[warn] Grid download failed -- the app still starts, but shows a data error until you run it again."
+  "$PY" -m star_sim.fetch_mist || {
+    echo "[setup] That download failed (MIST's site may have moved). Trying the pre-baked mirror (~450 MB)..."
+    "$PY" -m star_sim.fetch_mist_baked ||
+      echo "[warn] Grid download failed -- the app still starts, but shows a data error until you run it again."
+  }
 fi
 
 # Open the browser once the server actually answers (a fixed delay raced the
